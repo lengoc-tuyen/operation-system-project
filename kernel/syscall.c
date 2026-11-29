@@ -133,7 +133,7 @@ static uint64 (*syscalls[])(void) = {
 [SYS_ptree]   sys_ptree,
 [SYS_trace]   sys_trace,
 [SYS_sysinfo]  sys_sysinfo,
-[SYS_pgaccess] sys_pgaccess, // ánh xạ SYS_pgaccess tới sys_pgaccess
+[SYS_pgaccess] sys_pgaccess,
 };
 
 static char *syscall_names[] = {
@@ -161,7 +161,7 @@ static char *syscall_names[] = {
 [SYS_ptree]   "ptree",
 [SYS_trace]   "trace",
 [SYS_sysinfo]  "sysinfo",
-[SYS_pgaccess] "pgaccess", // tên syscall để hỗ trợ trace
+[SYS_pgaccess] "pgaccess",
 };
 
 void

@@ -1,3 +1,45 @@
+4.1. Tăng tốc system call - Câu hỏi thêm
+
+Câu hỏi: Những lệnh gọi hệ thống nào khác trong xv6 có thể được tăng tốc bằng
+cách sử dụng trang chia sẻ chỉ đọc này? Hãy giải thích.
+
+Trả lời:
+
+1. uptime() (ứng viên phù hợp nhất trong các syscall chuẩn của xv6):
+   - Bản chất của uptime() chỉ là đọc giá trị biến đếm toàn cục ticks (được
+     kernel tăng mỗi khi có ngắt đồng hồ trong clockintr()), không làm thay
+     đổi trạng thái kernel và không cần tham số đầu vào.
+   - Nếu kernel ánh xạ thêm một trang chỉ đọc (PTE_R | PTE_U) dùng chung cho
+     các tiến trình (tương tự cơ chế vDSO của Linux cho gettimeofday() /
+     clock_gettime()) và cập nhật ticks vào đó trong clockintr(), không gian
+     người dùng có thể đọc trực tiếp giá trị ticks mà không cần trap vào
+     kernel.
+   - Trên RISC-V 64-bit, việc đọc một giá trị uint căn chỉnh (aligned) là
+     nguyên tử, nên user đọc được giá trị hợp lệ mà không cần giữ spinlock
+     tickslock như trong sys_uptime().
+
+2. Một số thông tin chỉ đọc mở rộng khác (ví dụ sysinfo() của bài lab trước,
+   hoặc getppid() nếu hệ thống có):
+   - Các thông tin chỉ đọc, không nhạy cảm của tiến trình (như PID cha) có
+     thể đặt ngay trong trang USYSCALL riêng của từng tiến trình và cập nhật
+     khi tiến trình được tạo hoặc reparent().
+   - Các bộ đếm toàn cục như freemem/nproc (trong sysinfo()) về nguyên lý
+     cũng có thể đặt ở trang chia sẻ toàn cục nếu kernel duy trì bộ đếm cập
+     nhật liên tục, tuy nhiên phải chấp nhận đánh đổi về độ nhất quán tức
+     thời giữa nhiều trường (hoặc dùng thêm sequence counter) và tính riêng
+     tư thông tin giữa các tiến trình.
+
+3. Vì sao hầu hết các syscall khác trong xv6 không làm được cách này:
+   - Các syscall như fork, exit, wait, exec, kill, sbrk, sleep, open, read,
+     write, close, pipe, dup, fstat, link, unlink, mkdir, chdir, mknod,
+     pgaccess đều làm thay đổi cấu trúc dữ liệu nội bộ của kernel, truy cập
+     thiết bị I/O / hệ thống tệp, chuyển đổi lịch trình, hoặc đòi hỏi kiểm
+     tra quyền và cách ly bộ nhớ. Chúng bắt buộc phải chuyển sang supervisor
+     mode (trap vào kernel) để đảm bảo an toàn và nhất quán hệ thống.
+
+
+==============================================================================
+
 4.2. In bảng trang - Giải thích các trang lá trong output của vmprint()
 
 Output của tiến trình init (pid 1) ngay sau khi exec("init"):
