@@ -2,7 +2,6 @@
 #include "kernel/riscv.h"
 #include "user/user.h"
 
-// Hàm hỗ trợ in lỗi và thoát khi test thất bại
 void
 err(char *why)
 {
@@ -10,7 +9,6 @@ err(char *why)
   exit(1);
 }
 
-// Kiểm tra chức năng phát hiện trang đã truy cập của syscall pgaccess()
 void
 pgaccess_test(void)
 {
@@ -18,30 +16,29 @@ pgaccess_test(void)
 
   printf("pgaccesstest: start\n");
 
-  // Cấp phát 33 trang với PGSIZE = 4096 để đảm bảo mỗi trang không dính metadata của malloc
+  // Allocate 33 pages and align up so buf spans 32 full pages.
   char *raw = malloc(33 * PGSIZE);
   if(raw == 0)
     err("malloc failed");
   char *buf = (char *)PGROUNDUP((uint64)raw);
 
-  // Lần 1: Gọi pgaccess để xóa sạch các bit PTE_A có sẵn (nếu có)
+  // Clear any stale access bits before testing.
   if(pgaccess(buf, 32, &abits) < 0)
     err("pgaccess initial call failed");
 
-  // Truy cập có chủ đích vào các trang số 1, 2 và 30 (đọc và ghi)
   buf[PGSIZE * 1] += 1;
   buf[PGSIZE * 2] += 1;
   buf[PGSIZE * 30] += 1;
 
-  // Lần 2: Gọi pgaccess kiểm tra bitmask trả về có khớp với trang 1, 2, 30 không
+  unsigned int expected = (1U << 1) | (1U << 2) | (1U << 30);
   if(pgaccess(buf, 32, &abits) < 0)
     err("pgaccess second call failed");
-  if(abits != ((1U << 1) | (1U << 2) | (1U << 30))){
-    printf("expected 0x%x, got 0x%x\n", (1U << 1) | (1U << 2) | (1U << 30), abits);
+  if(abits != expected){
+    printf("expected 0x%x, got 0x%x\n", expected, abits);
     err("incorrect access bits set");
   }
 
-  // Lần 3: Không truy cập trang nào nữa, bitmask trả về 0 (xác nhận PTE_A đã được xóa)
+  // Subsequent call without new accesses must return 0.
   if(pgaccess(buf, 32, &abits) < 0)
     err("pgaccess third call failed");
   if(abits != 0){
@@ -49,7 +46,7 @@ pgaccess_test(void)
     err("access bits were not cleared");
   }
 
-  // Kiểm tra các trường hợp tham số không hợp lệ
+  // Invalid arguments should return -1.
   if(pgaccess(buf, -1, &abits) != -1)
     err("negative npages should fail");
   if(pgaccess(buf, 33, &abits) != -1)

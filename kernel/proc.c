@@ -183,6 +183,7 @@ found:
     release(&p->lock);
     return 0;
   }
+  memset(p->usyscall, 0, PGSIZE);
   p->usyscall->pid = p->pid;
 
   // An empty user page table.
@@ -259,6 +260,7 @@ proc_pagetable(struct proc *p)
     return 0;
   }
 
+  // map the usyscall page just below the trapframe page, read-only for user.
   if(mappages(pagetable, USYSCALL, PGSIZE,
               (uint64)(p->usyscall), PTE_R | PTE_U) < 0){
     uvmunmap(pagetable, TRAPFRAME, 1, 0);
